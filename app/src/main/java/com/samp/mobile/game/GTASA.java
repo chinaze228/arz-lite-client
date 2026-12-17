@@ -9,9 +9,12 @@ import android.widget.Toast;
 
 import com.bytedance.shadowhook.ShadowHook;
 import com.joom.paranoid.Obfuscate;
+import com.samp.mobile.launcher.util.ConfigValidator;
 import com.samp.mobile.launcher.util.SharedPreferenceCore;
 import com.samp.mobile.launcher.util.SignatureChecker;
 import com.wardrumstudios.utils.WarMedia;
+
+import java.io.File;
 
 @Obfuscate
 public class GTASA extends WarMedia {
@@ -97,6 +100,13 @@ public class GTASA extends WarMedia {
         System.out.println("GTASA onCreate");
         //  gtasaSelf = this;
         //  wantsAccelerometer = true;
+
+        String gameBaseDir = GetGameBaseDirectory();
+        if (!gameBaseDir.isEmpty()) {
+            ConfigValidator.validateConfigFiles(this, new File(gameBaseDir));
+        } else {
+            ConfigValidator.validateConfigFiles(this);
+        }
 
         super.onCreate(bundle);
 

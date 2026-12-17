@@ -11,17 +11,23 @@ import java.io.OutputStream;
 
 public class ConfigValidator {
     public static void validateConfigFiles(Context context) {
-        File externalFilesDir = context.getExternalFilesDir(null);
-        File file = new File(externalFilesDir, "SAMP/settings.ini");
+        validateConfigFiles(context, context.getExternalFilesDir(null));
+    }
+
+    public static void validateConfigFiles(Context context, File baseDir) {
+        if (baseDir == null) {
+            baseDir = context.getExternalFilesDir(null);
+        }
+        if (baseDir == null) {
+            return;
+        }
+        File file = new File(baseDir, "SAMP/settings.ini");
         if (!file.exists()) {
-            file.getParentFile().mkdirs();
+            if (file.getParentFile() != null) {
+                file.getParentFile().mkdirs();
+            }
             copyAsset(context.getAssets(), "settings.ini", file.toString());
         }
-        /*File file2 = new File(externalFilesDir, "gta_sa.set");
-        if (!file2.exists()) {
-            file2.getParentFile().mkdirs();
-            copyAsset(context.getAssets(), "gta_sa.set", file2.toString());
-        }*/
     }
 
     static boolean copyAsset(AssetManager assetManager, String str, String str2) {
