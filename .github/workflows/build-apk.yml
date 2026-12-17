@@ -1,0 +1,84 @@
+name: Build Debug APK
+
+on:
+  push:
+    branches:
+      - main
+      - 'feat/**'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  build-debug-apk:
+    name: Assemble Debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK 34, NDK 26.2.11394342 and CMake 3.22.1
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "ndk;26.2.11394342" \
+            "cmake;3.22.1"
+
+      - name: Cache Gradle packages and wrapper
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Build Debug APK (armeabi-v7a + arm64-v8a)
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Inspect built APK and native ABIs
+        id: apk-info
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          if [ -z "$APK_PATH" ] || [ ! -f "$APK_PATH" ]; then
+            echo "Debug APK not found!"
+            exit 1
+          fi
+          mkdir -p dist-apk
+          OUT_APK="dist-apk/arz-lite-debug-${GITHUB_SHA::7}.apk"
+          cp "$APK_PATH" "$OUT_APK"
+          APK_SIZE_BYTES=$(stat -c%s "$OUT_APK")
+          APK_SIZE_MB=$(awk "BEGIN {printf \"%.2f\", $APK_SIZE_BYTES / (1024*1024)}")
+          echo "APK Path: $OUT_APK"
+          echo "APK Size: $APK_SIZE_BYTES bytes (${APK_SIZE_MB} MB)"
+          echo "apk_path=$OUT_APK" >> "$GITHUB_OUTPUT"
+          echo "Native libraries inside APK:"
+          unzip -l "$OUT_APK" | grep -E "lib/(armeabi-v7a|arm64-v8a)/" || true
+
+      - name: Upload Debug APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: arz-lite-debug-apk-${{ github.sha }}
+          path: ${{ steps.apk-info.outputs.apk_path }}
+          if-no-files-found: error
+          retention-days: 14
