@@ -23,8 +23,11 @@ public class WarMedia extends WarGamepad
                 File externalFilesDir = getExternalFilesDir(null);
                 String absolutePath = externalFilesDir.getAbsolutePath();
                 this.baseDirectoryRoot = absolutePath.substring(0, absolutePath.indexOf("/Android"));
+                File customGtaDir = new File(Environment.getExternalStorageDirectory(), "GTA");
+                if (customGtaDir.exists() && customGtaDir.isDirectory() && customGtaDir.canRead() && customGtaDir.canWrite()) {
+                    return customGtaDir.getAbsolutePath() + "/";
+                }
                 return externalFilesDir.getAbsolutePath() + "/";
-                //return Environment.getExternalStorageDirectory() + "/SAMPMOBILE/";
             } catch (Exception e)
             {
             }
